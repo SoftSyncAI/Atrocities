@@ -1,0 +1,152 @@
+{
+  "_instructions": "Replace the existing 'Fetch Today's Events' and 'Fetch Week Ahead Events' nodes in your workflow with these. Also replace the two Format nodes with the updated versions below that merge both calendars.",
+
+  "nodes": [
+
+    {
+      "parameters": {
+        "resource": "event",
+        "operation": "getAll",
+        "calendar": { "__rl": true, "value": "primary", "mode": "list" },
+        "timeMin": "={{ $now.startOf('day').toISO() }}",
+        "timeMax": "={{ $now.endOf('day').toISO() }}",
+        "options": { "singleEvents": true, "orderBy": "startTime" }
+      },
+      "id": "fetch-today-personal",
+      "name": "Fetch Today — Personal Calendar",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1,
+      "position": [520, 120]
+    },
+
+    {
+      "parameters": {
+        "resource": "event",
+        "operation": "getAll",
+        "calendar": { "__rl": true, "value": "info@softsync-ai.com", "mode": "id" },
+        "timeMin": "={{ $now.startOf('day').toISO() }}",
+        "timeMax": "={{ $now.endOf('day').toISO() }}",
+        "options": { "singleEvents": true, "orderBy": "startTime" }
+      },
+      "id": "fetch-today-business",
+      "name": "Fetch Today — Business Calendar",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1,
+      "position": [520, 200]
+    },
+
+    {
+      "parameters": {
+        "resource": "event",
+        "operation": "getAll",
+        "calendar": { "__rl": true, "value": "primary", "mode": "list" },
+        "timeMin": "={{ $now.startOf('day').toISO() }}",
+        "timeMax": "={{ $now.plus({days: 7}).endOf('day').toISO() }}",
+        "options": { "singleEvents": true, "orderBy": "startTime" }
+      },
+      "id": "fetch-week-personal",
+      "name": "Fetch Week — Personal Calendar",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1,
+      "position": [520, 300]
+    },
+
+    {
+      "parameters": {
+        "resource": "event",
+        "operation": "getAll",
+        "calendar": { "__rl": true, "value": "info@softsync-ai.com", "mode": "id" },
+        "timeMin": "={{ $now.startOf('day').toISO() }}",
+        "timeMax": "={{ $now.plus({days: 7}).endOf('day').toISO() }}",
+        "options": { "singleEvents": true, "orderBy": "startTime" }
+      },
+      "id": "fetch-week-business",
+      "name": "Fetch Week — Business Calendar",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1,
+      "position": [520, 380]
+    },
+
+    {
+      "parameters": {
+        "mode": "combine",
+        "combinationMode": "mergeByPosition",
+        "options": {}
+      },
+      "id": "merge-today",
+      "name": "Merge Today's Events",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2,
+      "position": [720, 160]
+    },
+
+    {
+      "parameters": {
+        "mode": "combine",
+        "combinationMode": "mergeByPosition",
+        "options": {}
+      },
+      "id": "merge-week",
+      "name": "Merge Week Events",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2,
+      "position": [720, 340]
+    },
+
+    {
+      "parameters": {
+        "jsCode": "const allItems = $input.all();\n\nif (!allItems || allItems.length === 0) {\n  return [{ json: { message: '🌅 Good morning Alex!\\n\\nNo events today on either calendar. Clean slate — use it wisely.\\n\\n🔥 Client pipeline:\\n🔴 Aegis — Chase PA\\n🟡 Good Gym MK — Build demo\\n🟠 MERL UK — Website build\\n🟢 Nazzifest — Landing page\\n\\nEmpire mode. 🚀' } }];\n}\n\nconst today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });\n\n// Deduplicate by event ID across both calendars\nconst seen = new Set();\nconst events = [];\nfor (const item of allItems) {\n  const e = item.json;\n  if (e && e.id && !seen.has(e.id)) {\n    seen.add(e.id);\n    events.push(e);\n  }\n}\n\n// Sort by start time\nevents.sort((a, b) => {\n  const aTime = a.start?.dateTime || a.start?.date || '';\n  const bTime = b.start?.dateTime || b.start?.date || '';\n  return aTime.localeCompare(bTime);\n});\n\nconst personalEvents = events.filter(e => !e.organizer?.email?.includes('softsync-ai.com'));\nconst businessEvents = events.filter(e => e.organizer?.email?.includes('softsync-ai.com') || e.summary?.includes('SoftSync') || e.summary?.includes('Client') || e.summary?.includes('n8n'));\n\nlet msg = `🌅 Good morning Alex!\\n📅 ${today}\\n`;\n\nif (businessEvents.length > 0) {\n  msg += `\\n💼 Business (SoftSync-AI):\\n`;\n  for (const e of businessEvents) {\n    const title = e.summary || 'Untitled';\n    let timeStr = '';\n    if (e.start?.dateTime) {\n      const start = new Date(e.start.dateTime);\n      const end = new Date(e.end.dateTime);\n      timeStr = `${start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} - ${end.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;\n    } else {\n      timeStr = 'All day';\n    }\n    msg += `  ⏰ ${timeStr} — ${title}\\n`;\n  }\n}\n\nif (personalEvents.length > 0) {\n  msg += `\\n👤 Personal:\\n`;\n  for (const e of personalEvents) {\n    const title = e.summary || 'Untitled';\n    let timeStr = '';\n    if (e.start?.dateTime) {\n      const start = new Date(e.start.dateTime);\n      timeStr = start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });\n    } else {\n      timeStr = 'All day';\n    }\n    msg += `  ⏰ ${timeStr} — ${title}\\n`;\n  }\n}\n\nmsg += `\\n🔥 Client pipeline:\\n`;\nmsg += `🔴 Aegis — Chase PA\\n`;\nmsg += `🟡 Good Gym MK — Build demo\\n`;\nmsg += `🟠 MERL UK — Website build\\n`;\nmsg += `🟢 Nazzifest — Landing page\\n`;\nmsg += `\\nLet's build the empire! 🚀`;\n\nreturn [{ json: { message: msg } }];"
+      },
+      "id": "format-morning-brief",
+      "name": "Format Morning Brief",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, 160]
+    },
+
+    {
+      "parameters": {
+        "jsCode": "const allItems = $input.all();\n\nconst today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });\n\nlet msg = `📊 Weekly Review — SoftSync-AI\\n🗓️ ${today}\\n`;\n\nif (!allItems || allItems.length === 0) {\n  msg += `\\nNo events this week on either calendar. Time to fill it up.\\n`;\n} else {\n  // Deduplicate\n  const seen = new Set();\n  const events = [];\n  for (const item of allItems) {\n    const e = item.json;\n    if (e && e.id && !seen.has(e.id)) {\n      seen.add(e.id);\n      events.push(e);\n    }\n  }\n\n  events.sort((a, b) => {\n    const aTime = a.start?.dateTime || a.start?.date || '';\n    const bTime = b.start?.dateTime || b.start?.date || '';\n    return aTime.localeCompare(bTime);\n  });\n\n  msg += `\\n📅 This week (${events.length} events across both calendars):\\n`;\n\n  let currentDay = '';\n  for (const e of events) {\n    const title = e.summary || 'Untitled';\n    let dayStr = '';\n    let timeStr = '';\n    const isBusiness = e.organizer?.email?.includes('softsync-ai.com');\n    const tag = isBusiness ? '💼' : '👤';\n\n    if (e.start?.dateTime) {\n      const start = new Date(e.start.dateTime);\n      dayStr = start.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });\n      timeStr = start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });\n    } else if (e.start?.date) {\n      dayStr = new Date(e.start.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });\n      timeStr = 'All day';\n    }\n\n    if (dayStr !== currentDay) {\n      msg += `\\n📆 ${dayStr}\\n`;\n      currentDay = dayStr;\n    }\n    msg += `  ${tag} ${timeStr} — ${title}\\n`;\n  }\n}\n\nmsg += `\\n🎯 Open client actions:\\n\\n`;\nmsg += `🔴 AEGIS SUPPORT SERVICES\\n   → Chase PA — no reply yet\\n   → Prep automation proposal\\n\\n`;\nmsg += `🟡 THE GOOD GYM MK\\n   → Build concrete demo\\n   → Member follow-up mockup\\n\\n`;\nmsg += `🟠 MERL UK\\n   → Website build in progress\\n   → Plan contact form automation\\n\\n`;\nmsg += `🟢 NAZZIFEST\\n   → Landing page + tickets\\n   → Confirm event name + branding\\n\\n`;\nmsg += `💡 SOFTSYNC-AI\\n   → Deploy ROI calculator\\n   → VAPI lead engine setup\\n   → Emergent: badge + SITE_DATA\\n\\n`;\nmsg += `Empire building mode. 🏛️`;\n\nreturn [{ json: { message: msg } }];"
+      },
+      "id": "format-weekly-review",
+      "name": "Format Weekly Review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, 340]
+    }
+
+  ],
+
+  "connections_to_add": {
+    "Morning Brief Trigger (8AM)": {
+      "main": [[
+        { "node": "Fetch Today — Personal Calendar", "type": "main", "index": 0 },
+        { "node": "Fetch Today — Business Calendar", "type": "main", "index": 0 }
+      ]]
+    },
+    "Fetch Today — Personal Calendar": {
+      "main": [[{ "node": "Merge Today's Events", "type": "main", "index": 0 }]]
+    },
+    "Fetch Today — Business Calendar": {
+      "main": [[{ "node": "Merge Today's Events", "type": "main", "index": 1 }]]
+    },
+    "Merge Today's Events": {
+      "main": [[{ "node": "Format Morning Brief", "type": "main", "index": 0 }]]
+    },
+    "Weekly Review Trigger (Sun 7PM)": {
+      "main": [[
+        { "node": "Fetch Week — Personal Calendar", "type": "main", "index": 0 },
+        { "node": "Fetch Week — Business Calendar", "type": "main", "index": 0 }
+      ]]
+    },
+    "Fetch Week — Personal Calendar": {
+      "main": [[{ "node": "Merge Week Events", "type": "main", "index": 0 }]]
+    },
+    "Fetch Week — Business Calendar": {
+      "main": [[{ "node": "Merge Week Events", "type": "main", "index": 1 }]]
+    },
+    "Merge Week Events": {
+      "main": [[{ "node": "Format Weekly Review", "type": "main", "index": 0 }]]
+    }
+  }
+}

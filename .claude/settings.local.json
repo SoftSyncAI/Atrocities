@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(start \"C:\\\\Users\\\\chiri\\\\OneDrive\\\\Desktop\\\\SoftSync-AI\\\\ClaudeCode atrocities\\\\tictactoe.html\")",
+      "Bash(cmd.exe /c start \"\" \"C:\\\\Users\\\\chiri\\\\OneDrive\\\\Desktop\\\\SoftSync-AI\\\\ClaudeCode atrocities\\\\tictactoe.html\")",
+      "Bash(powershell.exe -Command \"Invoke-Item 'C:\\\\Users\\\\chiri\\\\OneDrive\\\\Desktop\\\\SoftSync-AI\\\\ClaudeCode atrocities\\\\tictactoe.html'\")"
+    ]
+  }
+}
